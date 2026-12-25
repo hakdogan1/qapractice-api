@@ -64,6 +64,13 @@ These lines belong in the environment of the server, not in the local `.env`:
 | `PUBLIC_URL` | the https address of the API |
 | `TRUST_PROXY` | number of proxies before the API, normally `1`. Check it: a wrong number gives all visitors one shared limit |
 
+Hosting with "Setup Node.js App" in cPanel (Node 24):
+
+1. `npm run package` writes `hosting.zip`. It holds no passwords.
+2. Unpack it in a folder that is **not** the document root of the domain, for example `qapractice-api`.
+3. Create the application: this folder as root, `app.cjs` as startup file, mode Production, and the values above as environment variables.
+4. Press "Run NPM Install", then restart the application.
+
 What changes:
 
 - `POST /sql` can only read: one SELECT for each request, at most 2 MB, 3 at the same time.

@@ -12,6 +12,7 @@
     "db:setup": "node scripts/db-setup.ts",
     "db:reset": "node --env-file=.env scripts/db-reset.ts",
     "db:remote": "node scripts/db-remote.ts",
+    "package": "rm -f hosting.zip && zip -qr hosting.zip app.cjs package.json package-lock.json database-ca.crt src vendor -x '*.DS_Store' && unzip -l hosting.zip",
     "openapi": "node scripts/openapi.ts",
     "typecheck": "tsc",
     "test": "node scripts/test.ts"
