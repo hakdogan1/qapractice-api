@@ -1,0 +1,4 @@
+node_modules/
+.env*
+database-ca.crt
+.DS_Store
