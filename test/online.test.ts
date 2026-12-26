@@ -9,6 +9,7 @@ Object.assign(process.env, { ONLINE: "true", PUBLIC_URL: "https://api.example.co
 delete process.env.ALLOWED_ORIGINS;
 const { createApp } = await import("../src/app.ts");
 const { config } = await import("../src/config.ts");
+const { toApiError } = await import("../src/errors.ts");
 const { pool } = await import("../src/db.ts");
 const { clearLimits } = await import("../src/limits.ts");
 const { resetData, resetIfDue } = await import("../src/reset.ts");
@@ -161,4 +162,15 @@ test("nobody can break the practice tokens for the others", async () => {
   const { token } = (await call("POST", "/sessions", undefined, { email, password: "Practice123!" })).body;
   for (const id of ["u-1000", "u-1001"]) assert.equal((await call("DELETE", `/users/${id}`, token)).status, 409);
   assert.equal((await call("GET", "/audit-log", ADMIN)).status, 200);
+});
+
+test("a database that cannot be reached gives 503 with a reason, never a password", () => {
+  for (const code of ["ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENOTFOUND", "28P01", "XX000", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]) {
+    const { status, body } = toApiError(Object.assign(new Error("secret text"), { code }));
+    assert.equal(status, 503, code);
+    assert.deepEqual(body.details, { code });
+    assert.ok(!JSON.stringify(body).includes("secret"));
+  }
+  assert.equal(toApiError(new Error("timeout expired while trying to connect")).status, 503);
+  assert.equal(toApiError(new TypeError("a mistake in the code")).status, 500);
 });

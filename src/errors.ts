@@ -41,9 +41,12 @@ export function toApiError(error: unknown): ApiError {
   if (code === "23503") return new ApiError(409, "Other records still use this record", { constraint });
   if (code === "55P03" || code === "40P01")
     return new ApiError(503, "The data is locked. Finish the open transaction in your SQL tool and try again");
-  if (code?.startsWith("08") || code?.startsWith("57P") || code === "ECONNREFUSED" || code === "ECONNRESET" ||
-      message?.includes("timeout exceeded when trying to connect") || message?.includes("Connection terminated"))
-    return new ApiError(503, "The database is not reachable");
+  // Network (ECONNREFUSED, ETIMEDOUT ...), certificate, sign in to the database, or its pooler (XX000).
+  if (/^(08|57P|28|3D000|XX000)/.test(code ?? "") || /^(E[A-Z_]+|[A-Z_]*CERT[A-Z_]*|[A-Z_]*SIGNATURE[A-Z_]*)$/.test(code ?? "") && !/^ERR_(?!TLS)/.test(code!) ||
+      message?.includes("timeout") && message.includes("connect") || message?.includes("Connection terminated")) {
+    console.error("Database:", code, message);
+    return new ApiError(503, "The database is not reachable", code ? { code } : undefined);
+  }
 
   console.error(error);
   return new ApiError(500, "Something went wrong on the server");
