@@ -26,8 +26,10 @@ const SAVES = new Set<Route["method"]>(["post", "put", "patch"]);
 /** POST, but without a new row for the visitor. A full database must stay readable and must allow a reset. */
 const NOT_SAVING = new Set(["reset", "run-sql", "create-session"]);
 
+const address = (route: Route) => `/api/v1${route.path.replace(/\{(\w+)\}/g, ":$1")}`;
+
 function register(app: express.Express, route: Route) {
-  app[route.method](`/api/v1${route.path.replace(/\{(\w+)\}/g, ":$1")}`, async (req: Request, res: Response) => {
+  app[route.method](address(route), async (req: Request, res: Response) => {
     if (route.perMinute) limitRoute(req, route.id, route.perMinute);
     // Order of the checks: 401, then 403, then 400.
     const user = route.access === "public" ? undefined : await authenticate(req.get("authorization"));
@@ -75,6 +77,14 @@ export function createApp() {
   app.get("/docs", (_req, res) => void res.type("html").send(DOCS));
   app.use("/docs", express.static(fileURLToPath(new URL("../vendor/swagger-ui", import.meta.url))));
   for (const route of routes) register(app, route);
+  // The address exists, but not with this method.
+  for (const [path, same] of Map.groupBy(routes, address)) {
+    const allowed = same.map((route) => route.method.toUpperCase()).flatMap((method) => (method === "GET" ? ["GET", "HEAD"] : [method]));
+    app.all(path, (req, res) => {
+      res.set("Allow", allowed.join(", "));
+      throw new ApiError(405, `${req.method} is not allowed for this address`);
+    });
+  }
 
   app.use(() => {
     throw notFound("Address");
