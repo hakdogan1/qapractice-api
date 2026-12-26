@@ -222,6 +222,12 @@ test("wrong requests get the right error", async () => {
   assert.equal((await call("DELETE", "/users/u-1040", QA)).status, 403);
   for (const id of ["u-9999", "1001", "u-abc", "u-99999999999"]) assert.equal((await call("GET", `/users/${id}`, QA)).status, 404, id);
   assert.equal((await call("GET", "/nothing")).status, 404);
+
+  // Not with call(): a method that does not exist is not in the documentation.
+  const wrongMethod = await fetch(`${base}/api/v1/orders`, { method: "DELETE" });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(((await wrongMethod.json()) as { error: string }).error, "method_not_allowed");
+  assert.equal(wrongMethod.headers.get("allow"), "GET, HEAD, POST");
   assert.equal((await call("GET", "/products/%E0%A4%A")).status, 400);
   assert.equal((await call("POST", "/orders", QA, "{broken", true)).status, 400);
   assert.equal((await call("POST", "/orders", QA)).status, 400);
