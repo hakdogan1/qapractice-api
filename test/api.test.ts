@@ -281,6 +281,39 @@ test("mistakes on purpose are visible only in the tables", async () => {
   assert.equal((await call("POST", "/orders?practiceBug=other", QA, order())).status, 400);
 });
 
+test("wrong answers on purpose: only the answer is wrong, only when asked", async () => {
+  // Not with call(): it would report that the answer does not match the docs.
+  const wrong = async (method: string, path: string, token: string, body?: unknown) => {
+    const start = Date.now();
+    const response = await fetch(`${base}/api/v1${path}${path.includes("?") ? "&" : "?"}practiceBug=wrong-answer`, {
+      method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, headers: response.headers, body: await response.json(), ms: Date.now() - start };
+  };
+  const right = (await call("GET", "/users/u-1001", QA)).body;
+  const { lastLogin, ...rest } = right;
+  assert.ok(lastLogin);
+  const user = await wrong("GET", "/users/u-1001", QA);
+  assert.deepEqual([user.status, user.body], [200, { ...rest, isActive: "true" }]);
+
+  const created = await wrong("POST", "/orders", QA, order({ quantity: 2 }));
+  assert.deepEqual([created.status, created.body.total, created.headers.get("location")], [200, "298.00", "/api/v1/orders/ord-7201"]);
+  assert.deepEqual((await sql("SELECT id, total FROM orders WHERE id > 7200")), [{ id: 7201, total: 298 }]);
+
+  const role = await wrong("PUT", "/users/u-1048", ADMIN, { role: "qa" });
+  assert.deepEqual([role.status, Object.keys(role.body)], [200, ["id", "role", "updatedAt"]]);
+  assert.equal((await call("GET", "/users/u-1048", ADMIN)).body.role, "qa");
+
+  const token = await signIn("mia.schmidt@example.com");
+  const session = await wrong("DELETE", "/sessions/current", token);
+  assert.deepEqual([session.status, session.body.message], [401, "The token was rejected"]);
+  assert.equal((await call("DELETE", "/sessions/current", token)).status, 204, "the token was valid all the time");
+
+  const slow = await wrong("GET", "/reports/export?format=csv", QA);
+  assert.deepEqual([slow.status, slow.body.status, slow.ms > 1700], [202, "queued", true]);
+  assert.equal((await call("GET", "/users/u-1001?practiceBug=other", QA)).status, 400);
+});
+
 test("an open transaction in an SQL tool gives 503, not a hanging request", async () => {
   const client = await writer.connect();
   try {

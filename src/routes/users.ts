@@ -2,7 +2,7 @@ import { z } from "zod";
 import { hashPassword, isTrainingUser } from "../auth.ts";
 import { audit, one, page, pool, rows, transaction, Where, type Db, type Row } from "../db.ts";
 import { ApiError, notFound } from "../errors.ts";
-import { apiId, dbId, orderBy, paging, route, text, type Context } from "../route.ts";
+import { apiId, dbId, orderBy, paging, practiceBug, route, text, type Context } from "../route.ts";
 
 const role = z.enum(["customer", "qa", "admin"]);
 const status = z.enum(["active", "inactive"]);
@@ -69,7 +69,13 @@ export const userRoutes = [
   route({
     id: "get-user", method: "get", path: "/users/{id}", tag: "users", access: "user", status: 200, answer: "User", errors: [403, 404],
     summary: "Get user profile",
-    handle: async (context) => toUser(await mustExist(pool, ownUserId(context))),
+    query: practiceBug,
+    async handle(context) {
+      const user = toUser(await mustExist(pool, ownUserId(context)));
+      if (!context.query.practiceBug) return user;
+      const { lastLogin: _missing, ...rest } = user;
+      return { ...rest, isActive: String(user.isActive) };
+    },
   }),
   route({
     id: "create-user", method: "post", path: "/users", tag: "users", access: "admin", status: 201, answer: "User", errors: [409],
@@ -100,14 +106,16 @@ export const userRoutes = [
   route({
     id: "update-user", method: "put", path: "/users/{id}", tag: "users", access: "admin", status: 200, answer: "UserUpdated", errors: [404],
     summary: "Update user role",
+    query: practiceBug,
     body: z.strictObject({ role }), example: { role: "admin" },
-    async handle({ req, body, user }) {
+    async handle({ req, query, body, user }) {
       const id = dbId("user", req.params.id);
       return transaction(async (db) => {
         const row = await one(db, "UPDATE users SET role = $2, updated_at = now() WHERE id = $1 RETURNING role, updated_at", [id, body.role]);
         if (!row) throw notFound("User");
         await audit(db, user.id, "user.role_changed", id, { role: body.role });
-        return { id: apiId("user", id), role: row.role, updatedAt: row.updated_at, updatedBy: user.email };
+        const changed = { id: apiId("user", id), role: row.role, updatedAt: row.updated_at };
+        return query.practiceBug ? changed : { ...changed, updatedBy: user.email };
       });
     },
   }),

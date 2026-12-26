@@ -38,6 +38,8 @@ From pgAdmin in Docker use host `postgres`, port `5432`. From this computer use 
   The tokens are public, so on the internet always use the online mode below.
 - `GET /api/v1/orders/{id}/rows` shows the saved rows of an order and the query that read them.
 - `POST /api/v1/orders?practiceBug=total-zero` or `saved-twice` saves a wrong order on purpose.
+- `practiceBug=wrong-answer` gives an answer that is not as documented, for the tasks "Find the bug". It works for
+  `GET /users/{id}`, `PUT /users/{id}`, `POST /orders`, `DELETE /sessions/current` and `GET /reports/export`.
 
 ## Reset
 
@@ -47,7 +49,7 @@ Change the time with `RESET_AFTER_MINUTES` in `.env`.
 
 ## Online mode
 
-Not deployed yet.
+Live as a Node.js app in cPanel. A new version is unpacked over the old one by hand; see the steps below.
 
 `npm run db:remote -- --ca <certificate>` creates the tables in a new, empty Supabase project and writes the values below to
 `.env.online`. It asks for the connection string of the **session pooler** (port 5432). A database with other tables is refused.

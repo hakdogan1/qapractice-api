@@ -69,6 +69,12 @@ export const paging = {
   limit: z.coerce.number().int().min(1).max(100).default(20),
 };
 
+/** Practice for "Find the bug": with this value the answer is not as documented. The saved data stays right. */
+export const WRONG_ANSWER = "wrong-answer";
+export const practiceBug = z.strictObject({
+  practiceBug: z.enum([WRONG_ANSWER]).optional().meta({ description: "Practice only: the answer is wrong on purpose. Find the mistake." }),
+});
+
 export const text = (max: number) => z.string().trim().min(1, "Required").max(max, `At most ${max} characters`);
 
 /** "-price" becomes "price DESC". Only keys of `columns` are allowed by the zod enum. */

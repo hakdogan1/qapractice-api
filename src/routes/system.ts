@@ -1,10 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { signIn, signOut } from "../auth.ts";
 import { config } from "../config.ts";
 import { page, pool, rows, Where } from "../db.ts";
 import { ApiError, notFound } from "../errors.ts";
 import { checkResetPause, resetData, resetState } from "../reset.ts";
-import { apiId, paging, route, text } from "../route.ts";
+import { apiId, paging, practiceBug, route, text } from "../route.ts";
 
 const JOB_SECONDS = 2;
 const jobs = new Map<string, { readyAt: number }>();
@@ -45,13 +46,18 @@ export const systemRoutes = [
   route({
     id: "delete-session", method: "delete", path: "/sessions/current", tag: "sessions", access: "user", status: 204,
     summary: "Delete current session", description: "The practice tokens stay valid after this request.",
-    handle: ({ user }) => void signOut(user.token),
+    query: practiceBug,
+    handle({ query, user }) {
+      if (query.practiceBug) throw new ApiError(401, "The token was rejected");
+      signOut(user.token);
+    },
   }),
   route({
     id: "export-report", method: "get", path: "/reports/export", tag: "reports", access: "staff", status: 202, answer: "ReportJob",
-    summary: "Start report export", description: `The file is ready after about ${JOB_SECONDS} seconds.`,
-    query: z.strictObject({ format: z.enum(["csv"]) }),
-    handle({ res }) {
+    summary: "Start report export", description: `The answer comes in less than 1 second. The file is ready after about ${JOB_SECONDS} seconds.`,
+    query: practiceBug.extend({ format: z.enum(["csv"]) }),
+    async handle({ query, res }) {
+      if (query.practiceBug) await sleep(1800);
       const jobId = `export-${++jobNumber}`;
       jobs.set(jobId, { readyAt: Date.now() + JOB_SECONDS * 1000 });
       if (jobs.size > 100) jobs.delete(jobs.keys().next().value!);
