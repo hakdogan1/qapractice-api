@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { CurrentUser } from "../auth.ts";
 import { audit, one, page, pool, rows, transaction, Where, type Db, type Row } from "../db.ts";
 import { ApiError, notFound } from "../errors.ts";
-import { apiId, dbId, orderBy, paging, route } from "../route.ts";
+import { apiId, dbId, orderBy, paging, route, WRONG_ANSWER } from "../route.ts";
 
 const status = z.enum(["created", "paid", "shipped", "delivered", "cancelled"]);
 type Status = z.infer<typeof status>;
@@ -123,8 +123,8 @@ export const orderRoutes = [
       "Send `sku` and `quantity`, or `items` for more products. The price always comes from the database. " +
       "With `tok_training_declined` the payment fails (402) and nothing is saved. Too little stock gives 409. " +
       "Only qa and admin can send `userId`. " +
-      "With `practiceBug` the API makes a mistake on purpose, for the Full Stack practice.",
-    query: z.strictObject({ practiceBug: z.enum(["total-zero", "saved-twice"]).optional() }),
+      "With `practiceBug` the API makes a mistake on purpose, for practice.",
+    query: z.strictObject({ practiceBug: z.enum(["total-zero", "saved-twice", WRONG_ANSWER]).optional() }),
     body: orderBody,
     example: { sku: "QA-COURSE-01", quantity: 1, paymentToken: "tok_training_visa" },
     async handle({ query, body, user, res }) {
@@ -172,6 +172,7 @@ export const orderRoutes = [
         return fullOrder(db, saved);
       });
       res.location(`/api/v1/orders/${order.orderId}`);
+      if (query.practiceBug === WRONG_ANSWER) return void res.status(200).json({ ...order, total: order.total.toFixed(2) });
       return order;
     },
   }),
