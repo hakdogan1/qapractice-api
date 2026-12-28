@@ -102,8 +102,8 @@ export function buildOpenApi(routes: Route[]) {
       version: "0.1.0",
       description:
         "A practice shop with a real PostgreSQL database. Click **Authorize** and enter `qa-training-token` or `admin-training-token`. " +
-        "60 minutes after the last change the default data comes back. " +
-        "Online everyone shares the same data: it comes back 60 minutes after the first change, and SQL can only read. Never enter real personal data.",
+        "**Online:** everyone shares the same data, and the default data comes back 60 minutes after the first change. SQL can only read. Never enter real personal data. " +
+        "**On your computer:** the default data comes back 60 minutes after the last change.",
       contact: { name: "Hasan Akdogan", url: "https://www.hakdogan.com" },
     },
     servers: [{ url: "http://localhost:4000/api/v1" }],

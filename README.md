@@ -43,7 +43,8 @@ From pgAdmin in Docker use host `postgres`, port `5432`. From this computer use 
 
 ## Reset
 
-60 minutes after the last change the default data comes back, also after changes made in pgAdmin.
+On your computer the default data comes back 60 minutes after the **last** change, also after changes made in pgAdmin.
+Online it comes back 60 minutes after the **first** change, see [Online mode](#online-mode).
 The API must be running for this. `POST /api/v1/reset` with the admin token does it at once.
 Change the time with `RESET_AFTER_MINUTES` in `.env`.
 
