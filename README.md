@@ -37,7 +37,10 @@ From pgAdmin in Docker use host `postgres`, port `5432`. From this computer use 
 - `POST /api/v1/sql` (admin token) runs your own SQL as `qapractice_writer`: at most 200 rows and 5 seconds.
   The tokens are public, so on the internet always use the online mode below.
 - `GET /api/v1/orders/{id}/rows` shows the saved rows of an order and the query that read them.
+- `GET /api/v1/orders/{id}/cancel-rows` shows status, payment and the stock before and after an order was cancelled.
 - `POST /api/v1/orders?practiceBug=total-zero` or `saved-twice` saves a wrong order on purpose.
+- `PATCH /api/v1/orders/{id}?practiceBug=stock-lost` or `refund-missing` cancels an order with a mistake on purpose.
+  `GET /api/v1/orders/{id}?practiceBug=old-status` shows a cancelled order as created. The saved data stays right.
 - `practiceBug=wrong-answer` gives an answer that is not as documented, for the tasks "Find the bug". It works for
   `GET /users/{id}`, `PUT /users/{id}`, `POST /orders`, `DELETE /sessions/current` and `GET /reports/export`.
 

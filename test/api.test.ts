@@ -287,6 +287,73 @@ test("mistakes on purpose are visible only in the tables", async () => {
   assert.equal((await call("POST", "/orders?practiceBug=other", QA, order())).status, 400);
 });
 
+test("cancel: status, refund and stock are right in the tables", async () => {
+  const stock = async (sku: string) => (await sql("SELECT stock FROM products WHERE sku = $1", [sku]))[0].stock;
+  const start = [await stock("BK-01"), await stock("ST-01")];
+  const { orderId } = (await call("POST", "/orders", QA, { items: [{ sku: "BK-01", quantity: 2 }, { sku: "ST-01", quantity: 1 }], paymentToken: "tok_training_visa" })).body;
+  const id = Number(orderId.replace("ord-", ""));
+  const rowsOf = async () => (await call("GET", `/orders/${orderId}/cancel-rows`, QA)).body.rows;
+  const base = { id, amount: 79.7 };
+  assert.deepEqual(await rowsOf(), [
+    { ...base, status: "created", payment: "authorized", sku: "BK-01", quantity: 2, stock_before: null, stock_after: null },
+    { ...base, status: "created", payment: "authorized", sku: "ST-01", quantity: 1, stock_before: null, stock_after: null },
+  ]);
+
+  assert.equal((await call("PATCH", `/orders/${orderId}`, QA, { status: "cancelled" })).status, 200);
+  const cancelled = await call("GET", `/orders/${orderId}/cancel-rows`, QA);
+  assert.deepEqual(cancelled.body.rows, [
+    { ...base, status: "cancelled", payment: "refunded", sku: "BK-01", quantity: 2, stock_before: start[0] - 2, stock_after: start[0] },
+    { ...base, status: "cancelled", payment: "refunded", sku: "ST-01", quantity: 1, stock_before: start[1] - 1, stock_after: start[1] },
+  ]);
+  assert.equal((await reader.query(cancelled.body.sql)).rowCount, 2, "the shown SQL runs as it is");
+
+  const again = await call("PATCH", `/orders/${orderId}`, QA, { status: "cancelled" });
+  assert.deepEqual([again.status, again.body.message], [409, "An order cannot go from cancelled to cancelled"]);
+  assert.deepEqual([await stock("BK-01"), await stock("ST-01")], start, "the stock comes back only once");
+
+  const token = await signIn("mia.schmidt@example.com");
+  assert.equal((await call("GET", `/orders/${orderId}/cancel-rows`, token)).status, 403);
+  assert.equal((await call("GET", "/orders/ord-99999/cancel-rows", QA)).status, 404);
+  const old = (await sql("SELECT id FROM orders WHERE status = 'cancelled' AND id < 7201 LIMIT 1"))[0].id;
+  const [row] = (await call("GET", `/orders/ord-${old}/cancel-rows`, QA)).body.rows;
+  assert.deepEqual([row.status, row.payment, row.stock_before], ["cancelled", "refunded", null], "the default orders have no stock in the log");
+});
+
+test("cancel with a mistake on purpose: only the chosen value is wrong", async () => {
+  const stock = async () => (await sql("SELECT stock FROM products WHERE sku = 'QA-COURSE-01'"))[0].stock;
+  const create = async () => (await call("POST", "/orders", QA, order({ quantity: 2 }))).body.orderId as string;
+  const cancel = async (id: string, query = "") => {
+    const { status, body } = await call("PATCH", `/orders/${id}${query}`, QA, { status: "cancelled" });
+    assert.deepEqual([status, body.status, body.payments[0].status], [200, "cancelled", "refunded"], `the answer looks right: ${query}`);
+    const [row] = (await call("GET", `/orders/${id}/cancel-rows`, QA)).body.rows;
+    return [row.status, row.payment, row.stock_after - row.stock_before];
+  };
+  const start = await stock();
+
+  const old = await create();
+  assert.equal((await call("GET", `/orders/${old}?practiceBug=old-status`, QA)).body.status, "created");
+  assert.deepEqual(await cancel(old), ["cancelled", "refunded", 2]);
+  assert.equal((await call("GET", `/orders/${old}?practiceBug=old-status`, QA)).body.status, "created");
+  assert.equal((await call("GET", `/orders/${old}`, QA)).body.status, "cancelled");
+
+  const refund = await create();
+  assert.deepEqual(await cancel(refund, "?practiceBug=refund-missing"), ["cancelled", "authorized", 2]);
+  assert.equal((await call("GET", `/orders/${refund}`, QA)).body.payments[0].status, "authorized");
+  const paid = await create();
+  assert.equal((await call("PATCH", `/orders/${paid}`, QA, { status: "paid" })).status, 200);
+  assert.deepEqual(await cancel(paid, "?practiceBug=refund-missing"), ["cancelled", "captured", 2]);
+  assert.equal(await stock(), start);
+
+  assert.deepEqual(await cancel(await create(), "?practiceBug=stock-lost"), ["cancelled", "refunded", 0]);
+  assert.equal(await stock(), start - 2);
+
+  const last = await create();
+  assert.equal((await call("PATCH", `/orders/${last}?practiceBug=stock-lost`, QA, { status: "paid" })).status, 400);
+  assert.equal((await call("PATCH", `/orders/${last}?practiceBug=other`, QA, { status: "cancelled" })).status, 400);
+  assert.equal((await call("GET", `/orders/${last}?practiceBug=other`, QA)).status, 400);
+  assert.equal((await call("GET", `/orders/${last}`, QA)).body.status, "created", "a refused request changes nothing");
+});
+
 test("wrong answers on purpose: only the answer is wrong, only when asked", async () => {
   // Not with call(): it would report that the answer does not match the docs.
   const wrong = async (method: string, path: string, token: string, body?: unknown) => {
