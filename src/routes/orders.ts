@@ -55,6 +55,22 @@ WHERE (o.user_id, o.created_at) = (
 )
 ORDER BY o.id, p.id;`;
 
+const CANCEL_SQL = `SELECT o.id, o.status, y.status AS payment, y.amount,
+       p.sku, i.quantity,
+       (l.details -> p.sku ->> 'before')::int AS stock_before,
+       (l.details -> p.sku ->> 'after')::int AS stock_after
+FROM orders o
+JOIN payments y ON y.order_id = o.id AND y.status <> 'failed'
+JOIN order_items i ON i.order_id = o.id
+JOIN products p ON p.id = i.product_id
+LEFT JOIN audit_log l ON l.entity_id = o.id AND l.action = 'order.cancelled'
+WHERE o.id = $1
+ORDER BY p.id;`;
+
+/** The stock of every product of an order. The rows stay locked, so another order cannot change the numbers. */
+const lockedStock = (db: Db, orderId: number) => rows(db,
+  "SELECT id, sku, stock FROM products WHERE id IN (SELECT product_id FROM order_items WHERE order_id = $1) ORDER BY id FOR UPDATE", [orderId]);
+
 const METHODS: Record<string, string> = {
   tok_training_visa: "visa", tok_training_mastercard: "mastercard", tok_training_paypal: "paypal",
 };
@@ -102,7 +118,12 @@ export const orderRoutes = [
   route({
     id: "get-order", method: "get", path: "/orders/{id}", tag: "orders", access: "user", status: 200, answer: "Order", errors: [404],
     summary: "Get order with items and payments",
-    handle: async ({ req, user }) => fullOrder(pool, await visibleOrder(pool, dbId("order", req.params.id), user)),
+    description: "With `practiceBug` a cancelled order still has the status created in the answer, for practice. The saved data stays right.",
+    query: z.strictObject({ practiceBug: z.enum(["old-status"]).optional() }),
+    async handle({ req, query, user }) {
+      const order = await fullOrder(pool, await visibleOrder(pool, dbId("order", req.params.id), user));
+      return query.practiceBug && order.status === "cancelled" ? { ...order, status: "created" } : order;
+    },
   }),
   route({
     id: "get-order-rows", method: "get", path: "/orders/{id}/rows", tag: "orders", access: "staff", status: 200, answer: "OrderRows", errors: [404],
@@ -113,6 +134,18 @@ export const orderRoutes = [
     async handle({ req, user }) {
       const { id } = await visibleOrder(pool, dbId("order", req.params.id), user);
       const sql = ROWS_SQL.replace("$1", String(id));
+      return { sql, rows: await rows(pool, sql) };
+    },
+  }),
+  route({
+    id: "get-cancel-rows", method: "get", path: "/orders/{id}/cancel-rows", tag: "orders", access: "staff", status: 200, answer: "OrderRows", errors: [404],
+    summary: "Read status, payment and stock of an order from the tables",
+    description:
+      "Runs one SELECT and gives the SQL and its rows, without any change. `stock_before` and `stock_after` are the stock right " +
+      "before and after the order was cancelled, from `audit_log`. They are null while the order is not cancelled.",
+    async handle({ req, user }) {
+      const { id } = await visibleOrder(pool, dbId("order", req.params.id), user);
+      const sql = CANCEL_SQL.replace("$1", String(id));
       return { sql, rows: await rows(pool, sql) };
     },
   }),
@@ -181,9 +214,12 @@ export const orderRoutes = [
     summary: "Change the status of an order",
     description:
       "created → paid → shipped → delivered. Only created and paid orders can be cancelled; the stock comes back. " +
-      "Customers can only cancel their own order. A step that is not allowed gives 409.",
+      "Customers can only cancel their own order. A step that is not allowed gives 409. " +
+      "With `practiceBug` a cancelled order is saved with a mistake on purpose, for practice.",
+    query: z.strictObject({ practiceBug: z.enum(["stock-lost", "refund-missing"]).optional() }),
     body: z.strictObject({ status }), example: { status: "paid" },
-    async handle({ req, body, user }) {
+    async handle({ req, query, body, user }) {
+      if (query.practiceBug && body.status !== "cancelled") throw new ApiError(400, "practiceBug works only with the status cancelled");
       return transaction(async (db) => {
         const order = await visibleOrder(db, dbId("order", req.params.id), user, "FOR UPDATE");
         if (user.role === "customer" && body.status !== "cancelled") throw new ApiError(403, "Customers can only cancel an order");
@@ -193,15 +229,25 @@ export const orderRoutes = [
         if (body.status === "paid") {
           await db.query("UPDATE payments SET status = 'captured' WHERE order_id = $1 AND status = 'authorized'", [order.id]);
         }
+        const stock: Record<string, { before: number; after: number }> = {};
         if (body.status === "cancelled") {
           await db.query("UPDATE payments SET status = 'refunded' WHERE order_id = $1 AND status IN ('authorized', 'captured')", [order.id]);
-          await db.query("SELECT 1 FROM products WHERE id IN (SELECT product_id FROM order_items WHERE order_id = $1) ORDER BY id FOR UPDATE", [order.id]);
-          await db.query(
+          const before = await lockedStock(db, order.id);
+          // Mistake on purpose: nothing comes back.
+          if (query.practiceBug !== "stock-lost") await db.query(
             "UPDATE products p SET stock = p.stock + i.quantity, updated_at = now() FROM order_items i WHERE i.order_id = $1 AND i.product_id = p.id", [order.id]);
+          const after = await lockedStock(db, order.id);
+          before.forEach((product, i) => { stock[product.sku] = { before: product.stock, after: after[i]!.stock }; });
         }
         const saved = await one(db, "UPDATE orders SET status = $2, updated_at = now() WHERE id = $1 RETURNING *", [order.id, body.status]);
-        await audit(db, user.id, `order.${body.status}`, order.id);
-        return fullOrder(db, saved!);
+        await audit(db, user.id, `order.${body.status}`, order.id, stock);
+        const answer = await fullOrder(db, saved!);
+        // Mistake on purpose: the answer says refunded, but the payment is as before.
+        if (query.practiceBug === "refund-missing") {
+          await db.query("UPDATE payments SET status = $2 WHERE order_id = $1 AND status = 'refunded'",
+            [order.id, order.status === "paid" ? "captured" : "authorized"]);
+        }
+        return answer;
       });
     },
   }),
