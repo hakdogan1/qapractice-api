@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Practice shop API with a real PostgreSQL database, for API and database tests",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.18"
