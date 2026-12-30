@@ -50,7 +50,7 @@ test("the API says that it is online and gives its public address", async () => 
   assert.equal(spec.servers[0]!.url, "https://api.example.com/api/v1");
   const allowed = async (origin: string) => (await fetch(`${base}/api/v1/health`, { headers: { origin } })).headers.get("access-control-allow-origin");
   assert.equal(await allowed("https://qapractice.hakdogan.com"), "https://qapractice.hakdogan.com");
-  assert.equal(await allowed("http://localhost:3100"), null);
+  assert.equal(await allowed("http://localhost:3200"), null);
 });
 
 test("each visitor has a limit, other visitors are not disturbed", async () => {
