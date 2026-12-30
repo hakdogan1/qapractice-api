@@ -109,3 +109,7 @@ What changes:
 - At most 6000 rows in all tables (`MAX_ROWS`). Then 503 until the next reset.
 - The default data comes back 60 minutes after the **first** change. `POST /reset` works once in 5 minutes (`RESET_PAUSE_MINUTES`).
 - All visitors share the same data.
+
+## License
+
+[MIT](LICENSE). Swagger UI in `vendor/swagger-ui` has its own license (Apache 2.0).
