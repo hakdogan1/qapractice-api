@@ -1,14 +1,39 @@
 # qapractice-api
 
 Practice shop for API and database tests: Node.js, TypeScript, Express 5 and a real PostgreSQL database.
-It runs on this computer. `ONLINE=true` prepares it for the internet. All people and orders are invented.
+It runs on your computer. `ONLINE=true` prepares it for the internet. All people and orders are invented.
 
 ## Start
 
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git.
+
+```bash
+cp .env.example .env          # .env.example ==> .env: the connections for your tests
+docker compose up -d --wait   # database, tables, demo data and the API
+```
+
+The API is on http://localhost:4000/api/v1 and its docs on http://localhost:4000/docs.
+The database is on `127.0.0.1:5433`. Its passwords are in `.env.example`: they are public and only for practice.
+
 | Command | What it does |
 |---|---|
-| `npm run db:setup` | Creates the database `qapractice` in the container `qa-postgres18` (once) |
-| `npm start` | API on http://localhost:4000/api/v1, docs on http://localhost:4000/docs |
+| `docker compose up -d --wait` | Starts everything. The first start also creates the tables and the demo data |
+| `docker compose down` | Stops everything. Your data stays |
+| `docker compose down -v` | Stops everything and deletes the data. The next start creates it new |
+| `docker compose up -d --wait --build` | Starts a new version of the API after `git pull` |
+
+If the tables or the demo data changed (`db/`), run `docker compose down -v` first.
+To test the API, the database and the pages with Playwright, use
+[playwright-automation-framework](https://github.com/hakdogan1/playwright-automation-framework).
+
+## Commands for development
+
+They need Node.js 22.18 or newer and `npm ci`.
+
+| Command | What it does |
+|---|---|
+| `npm start` | The API without Docker. It uses `.env`. Stop the one in Docker first: `docker compose stop api` |
+| `npm run db:setup` | Another way: creates the database in a PostgreSQL container that you already have (`DB_CONTAINER`, normally `qa-postgres18`), with random passwords. It writes a new `.env` |
 | `npm run db:reset` | Puts the default data back |
 | `npm run openapi -- <file>` | Writes the OpenAPI file, for the copy on the website |
 | `npm run db:remote -- --ca <file>` | Creates the tables in an empty online database, see "Online mode" |
@@ -30,7 +55,7 @@ The API shows ids with a prefix: `u-1001` is `users.id = 1001`, `ord-7001` is `o
 | `qapractice_writer` | SELECT, INSERT, UPDATE, DELETE: practice by hand | `WRITER_URL` in `.env` |
 | `qapractice_reader` | SELECT: automated tests | `READER_URL` in `.env` |
 
-From pgAdmin in Docker use host `postgres`, port `5432`. From this computer use `127.0.0.1`.
+From your computer use host `127.0.0.1` and the port in `.env`.
 
 ## Practice
 

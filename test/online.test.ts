@@ -73,7 +73,7 @@ test("each visitor has a limit, other visitors are not disturbed", async () => {
 });
 
 test("all visitors together have a limit, sign in has a lower one", async () => {
-  const wrong = () => call("POST", "/sessions", undefined, { email: "mia.schmidt@example.com", password: "wrong" });
+  const wrong = () => call("POST", "/sessions", undefined, { email: "apitestaccount@mail.hakdogan.com", password: "wrong" });
   for (let i = 0; i < 10; i++) assert.equal((await wrong()).status, 401);
   assert.equal((await wrong()).status, 429);
   assert.equal((await call("GET", "/health")).status, 200);

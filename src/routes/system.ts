@@ -37,7 +37,7 @@ export const systemRoutes = [
     id: "create-session", perMinute: 10, method: "post", path: "/sessions", tag: "sessions", access: "public", status: 201, answer: "Session", errors: [401, 403],
     summary: "Sign in", description: "Every default user has the password `Practice123!`. The token is valid for 60 minutes.",
     body: z.strictObject({ email: z.string().trim().toLowerCase().min(1).max(200), password: z.string().min(1).max(100) }),
-    example: { email: "mia.schmidt@example.com", password: "Practice123!" },
+    example: { email: "apitestaccount@mail.hakdogan.com", password: "Practice123!" },
     async handle({ body }) {
       const session = await signIn(body.email, body.password);
       return { token: session.token, userId: apiId("user", session.userId), expiresAt: session.expiresAt };

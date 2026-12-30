@@ -167,7 +167,7 @@ test("order: stock, payment, status steps, cancel", async () => {
 });
 
 test("customers see only their own orders", async () => {
-  const token = await signIn("mia.schmidt@example.com");
+  const token = await signIn("apitestaccount@mail.hakdogan.com");
   const own = (await call("GET", "/orders?limit=100", token)).body;
   assert.ok(own.total > 0 && own.data.every((o: { userId: string }) => o.userId === "u-1002"));
   const [other] = await sql("SELECT id FROM orders WHERE user_id = 1001 LIMIT 1");
@@ -253,7 +253,7 @@ test("reset: by request, and by itself after the last change", async () => {
   assert.equal((await call("POST", "/reset", QA)).status, 403);
   await call("DELETE", "/users/u-1041", ADMIN);
   assert.notEqual((await call("GET", "/health")).body.nextResetAt, null);
-  const token = await signIn("mia.schmidt@example.com");
+  const token = await signIn("apitestaccount@mail.hakdogan.com");
   assert.equal((await call("POST", "/reset", ADMIN)).status, 200);
   assert.equal((await call("GET", "/users/u-1041", QA)).status, 200);
   assert.equal((await call("GET", "/orders", token)).status, 401);
@@ -311,7 +311,7 @@ test("cancel: status, refund and stock are right in the tables", async () => {
   assert.deepEqual([again.status, again.body.message], [409, "An order cannot go from cancelled to cancelled"]);
   assert.deepEqual([await stock("BK-01"), await stock("ST-01")], start, "the stock comes back only once");
 
-  const token = await signIn("mia.schmidt@example.com");
+  const token = await signIn("apitestaccount@mail.hakdogan.com");
   assert.equal((await call("GET", `/orders/${orderId}/cancel-rows`, token)).status, 403);
   assert.equal((await call("GET", "/orders/ord-99999/cancel-rows", QA)).status, 404);
   const old = (await sql("SELECT id FROM orders WHERE status = 'cancelled' AND id < 7201 LIMIT 1"))[0].id;
@@ -377,7 +377,7 @@ test("wrong answers on purpose: only the answer is wrong, only when asked", asyn
   assert.deepEqual([role.status, Object.keys(role.body)], [200, ["id", "role", "updatedAt"]]);
   assert.equal((await call("GET", "/users/u-1048", ADMIN)).body.role, "qa");
 
-  const token = await signIn("mia.schmidt@example.com");
+  const token = await signIn("apitestaccount@mail.hakdogan.com");
   const session = await wrong("DELETE", "/sessions/current", token);
   assert.deepEqual([session.status, session.body.message], [401, "The token was rejected"]);
   assert.equal((await call("DELETE", "/sessions/current", token)).status, 204, "the token was valid all the time");
