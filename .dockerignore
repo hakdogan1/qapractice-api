@@ -1,0 +1,6 @@
+# Only what the image needs. Passwords and packages of this folder never go into it.
+*
+!package.json
+!package-lock.json
+!src
+!vendor

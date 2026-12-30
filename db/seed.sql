@@ -9,9 +9,10 @@ BEGIN
 
   -- 50 users: u-1000 admin, u-1001 qa, then customers. The last 10 registered recently and have no order.
   -- Everyone can sign in with the password Practice123!
+  -- Mia (u-1002) is the public demo customer. Her address is the API test account. Nobody can create this mailbox.
   INSERT INTO users (email, first_name, last_name, phone, role, status, password_hash, last_login, created_at, updated_at)
   SELECT
-    CASE n WHEN 0 THEN 'admin@hakdogan.com' WHEN 1 THEN 'alex@hakdogan.com'
+    CASE n WHEN 0 THEN 'admin@hakdogan.com' WHEN 1 THEN 'alex@hakdogan.com' WHEN 2 THEN 'apitestaccount@mail.hakdogan.com'
            ELSE lower(f || '.' || l) || '@example.com' END,
     f, l,
     CASE WHEN n % 6 = 5 THEN NULL ELSE '+1-555-01' || lpad(n::text, 2, '0') END,

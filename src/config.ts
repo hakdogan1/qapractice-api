@@ -10,6 +10,8 @@ const online = env.ONLINE === "true";
 export const config = {
   online,
   port: Number(env.PORT ?? 4000),
+  /** Only this computer can reach the API. In Docker it is 0.0.0.0, and docker-compose.yml opens the port only for this computer. */
+  host: env.LISTEN_HOST ?? "127.0.0.1",
   databaseUrl: env.DATABASE_URL ?? "",
   /** Used only for SQL that a person writes. Online it is the reader. Without it, POST /sql is switched off. */
   sqlUrl: (online ? env.READER_URL : env.WRITER_URL) ?? "",
