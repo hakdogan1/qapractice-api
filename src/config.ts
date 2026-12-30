@@ -17,7 +17,7 @@ export const config = {
   databaseSsl: env.DATABASE_CA_FILE ? { ca: readFileSync(resolve(folder, env.DATABASE_CA_FILE), "utf8") } : undefined,
   /** The address of the API for its own docs, for example https://api.example.com */
   publicUrl: (env.PUBLIC_URL ?? "").replace(/\/+$/, ""),
-  allowedOrigins: (env.ALLOWED_ORIGINS ?? (online ? "https://qapractice.hakdogan.com" : "http://localhost:3100,http://127.0.0.1:3100")).split(","),
+  allowedOrigins: (env.ALLOWED_ORIGINS ?? (online ? "https://qapractice.hakdogan.com" : "http://localhost:3200,http://127.0.0.1:3200")).split(","),
   resetAfterMinutes: Number(env.RESET_AFTER_MINUTES ?? 60),
   /** The limits below work only online. */
   requestsPerMinute: Number(env.REQUESTS_PER_MINUTE ?? 120),

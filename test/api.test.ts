@@ -443,10 +443,10 @@ test("docs describe every address and only known sites may call from a browser",
   assert.equal(Object.values(spec.paths).flatMap((p) => Object.keys(p)).length, routes.length);
   assert.equal((await fetch(`${base}/docs/swagger-ui-bundle.js`)).status, 200);
   const from = async (origin: string) => (await fetch(`${base}/api/v1/health`, { headers: { origin } })).headers.get("access-control-allow-origin");
-  assert.equal(await from("http://localhost:3100"), "http://localhost:3100");
+  assert.equal(await from("http://localhost:3200"), "http://localhost:3200");
   assert.equal(await from("https://evil.example"), null);
   // A page may send its own headers and read all answer headers.
-  const preflight = await fetch(`${base}/api/v1/products`, { method: "OPTIONS", headers: { origin: "http://localhost:3100", "access-control-request-method": "GET", "access-control-request-headers": "x-trace" } });
+  const preflight = await fetch(`${base}/api/v1/products`, { method: "OPTIONS", headers: { origin: "http://localhost:3200", "access-control-request-method": "GET", "access-control-request-headers": "x-trace" } });
   assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /x-trace/i);
-  assert.equal((await fetch(`${base}/api/v1/health`, { headers: { origin: "http://localhost:3100" } })).headers.get("access-control-expose-headers"), "*");
+  assert.equal((await fetch(`${base}/api/v1/health`, { headers: { origin: "http://localhost:3200" } })).headers.get("access-control-expose-headers"), "*");
 });
